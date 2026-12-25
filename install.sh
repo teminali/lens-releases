@@ -1,5 +1,5 @@
 #!/bin/sh
-# lens-install: installs (or updates to) the latest released Lens as `lens`. Re-run it to update.
+# lens-install: installs (or updates to) the latest release of the Lemmeo CLI: the program `lens` and its command `lemmeo`. Re-run it to update.
 #   sh lens-install                       installs to ~/.local/bin/lens
 #   LENS_INSTALL_DIR=/some/folder sh lens-install
 # It downloads latest.json and its signature from the releases repository, verifies the signature with the repository's public key,
@@ -38,14 +38,18 @@ field() {
     echo "lens-install: needs python3 or jq" >&2; exit 1
   fi
 }
-VERSION="$(field version)"; URL="$(field url)"; SHA="$(field sha256)"
+VERSION="$(field version)"; FILE="$(field file)"; URL="$(field url)"; SHA="$(field sha256)"
+# the manifest names the file, and its address only when the release was built with one: it lies beside the manifest
+[ -n "$URL" ] || [ -z "$FILE" ] || URL="$BASE/$FILE"
 [ -n "$URL" ] || { echo "lens-install: release $VERSION has no build for $PLATFORM yet" >&2; exit 1; }
 
-echo "installing Lens $VERSION ($PLATFORM)"
+echo "installing the Lemmeo CLI $VERSION ($PLATFORM)"
 curl -fsSL "$URL" -o "$TMP/lens.tgz"
 [ "$(shasum -a 256 "$TMP/lens.tgz" | cut -d' ' -f1)" = "$SHA" ] || { echo "lens-install: the download does not match the signed checksum; nothing was installed" >&2; exit 1; }
 tar -xzf "$TMP/lens.tgz" -C "$TMP" lens
 mkdir -p "$DEST"
 mv "$TMP/lens" "$DEST/.lens.new" && chmod +x "$DEST/.lens.new" && mv "$DEST/.lens.new" "$DEST/lens"
-echo "installed $DEST/lens: $("$DEST/lens" --version)"
-case ":$PATH:" in *":$DEST:"*) ;; *) echo "note: $DEST is not on your PATH; add it to use \`lens\`" ;; esac
+# the command people type; the file keeps its older name, where every updater and script finds it (src/update/update.ts nameCommand)
+[ -e "$DEST/lemmeo" ] && [ ! -L "$DEST/lemmeo" ] || ln -sf lens "$DEST/lemmeo"
+echo "installed $DEST/lemmeo: $("$DEST/lemmeo" --version)"
+case ":$PATH:" in *":$DEST:"*) ;; *) echo "note: $DEST is not on your PATH; add it to use \`lemmeo\`" ;; esac
